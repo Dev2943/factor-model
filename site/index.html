@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Factor Equity Model · Dev Golakiya</title>
+<meta name="description" content="What drives a stock's returns? Fama-French factor exposures for 31 large caps, the Fama-MacBeth small-universe trap, and a 12-1 momentum backtest, explained interactively.">
+<meta name="author" content="Dev Golakiya">
+<meta name="theme-color" content="#09090B">
+<meta property="og:title" content="Multi-Factor Equity Model: Fama-French, Fama-MacBeth and Momentum">
+<meta property="og:description" content="Factor exposures of 31 large caps, the errors-in-variables trap, and a look-ahead-safe momentum backtest, explained interactively.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Crect x='12' y='20' width='8' height='30' rx='2' fill='%23BFE3FF'/%3E%3Crect x='24' y='34' width='8' height='16' rx='2' fill='%2358D68D'/%3E%3Crect x='36' y='28' width='8' height='22' rx='2' fill='%23FF6B6B'/%3E%3Crect x='48' y='40' width='8' height='10' rx='2' fill='%23F5B971'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .loads { display: grid; gap: 10px; margin-top: 8px; }
+  .load { display: grid; grid-template-columns: 130px 1fr 60px; gap: 10px; align-items: center; font-size: .86rem; }
+  .load .nm { color: var(--ink-2); }
+  .load .nm small { display: block; color: var(--ink-3); font-size: .74rem; }
+  .load .track { position: relative; height: 16px; background: rgba(255,255,255,.04); border-radius: 4px; }
+  .load .track::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+  .load .fill { position: absolute; top: 0; bottom: 0; border-radius: 4px; transition: all .35s; }
+  .load .v { font-family: var(--mono); font-size: .84rem; text-align: right; }
+  @media (max-width: 600px) { .window, .window-cap { grid-template-columns: 2fr 1fr 1fr; } }
+  @media (max-width: 520px) { .load { grid-template-columns: 96px 1fr 52px; } }
+  .decomp { font-family: var(--mono); font-size: .84rem; color: var(--ink-2); line-height: 1.8; margin-top: 12px; }
+  .decomp b { color: var(--ink); font-weight: 500; }
+  .window { display: grid; grid-template-columns: 231fr 42fr 42fr; gap: 3px; margin-top: 14px; font-size: .74rem; text-align: center; }
+  .window div, .window-cap span { min-width: 0; }
+  .window div { padding: 10px 4px; border-radius: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .w-sig { background: rgba(191,227,255,.16); color: var(--ice); }
+  .w-skip { background: rgba(255,255,255,.06); color: var(--ink-3); }
+  .w-lag { background: rgba(245,185,113,.2); color: var(--amber); }
+  .w-hold { background: rgba(88,214,141,.16); color: var(--up); }
+  .window-cap { display: grid; grid-template-columns: 231fr 42fr 42fr; gap: 3px; font-size: .72rem; color: var(--ink-3); margin-top: 4px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<a class="skip" href="#exposures">Skip to the factor explorer</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer"><span class="dot" aria-hidden="true"></span>Dev Golakiya</a>
+    <nav aria-label="Sections">
+      <a href="#exposures">Factor exposures</a>
+      <a href="#fm">Fama-MacBeth trap</a>
+      <a href="#momentum">Momentum</a>
+      <a href="#lookahead">Look-ahead bias</a>
+    </nav>
+    <a class="pill" href="https://github.com/Dev2943/factor-model" target="_blank" rel="noopener noreferrer">Code ↗</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <p class="eyebrow">Python · statsmodels · Empirical asset pricing</p>
+    <h1>Multi-Factor Equity Model</h1>
+    <p class="lede">Why did a stock go up today? Mostly because <strong>the market</strong> did, plus its tilt toward a few well-known <strong>factors</strong>: small vs large companies, cheap "value" vs expensive "growth", and recent winners vs losers (<strong>momentum</strong>). This project measures those tilts for 31 large US stocks from 2015 to 2026, estimates what each factor actually paid, and builds a momentum strategy that is careful never to peek at the future.</p>
+    <div class="status" id="status" role="status">Loading…</div>
+    <dl class="stats">
+      <div><dt>stocks with a significant market β</dt><dd>31 / 31</dd><span>Newey-West t &gt; 2</span></div>
+      <div><dt>with significant α</dt><dd>1 / 31</dd><span>only NVDA, before multiple testing</span></div>
+      <div><dt>momentum vs Ken French MOM</dt><dd>0.73</dd><span>correlation, 31 vs thousands of stocks</span></div>
+      <div><dt>tests passing</dt><dd>15</dd><span>incl. look-ahead detection</span></div>
+    </dl>
+  </section>
+
+  <section class="block" id="exposures">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>What a factor model says about a stock</h2>
+        <p>Each stock's daily excess return was regressed on four factors (2015–2026, Newey-West errors). The result is a recipe: how much of the market, size, value and momentum the stock behaves like. <strong>Pick a stock</strong>, then move the factors to see what the model predicts it does.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="chips" id="stocks"></div>
+          <div class="slider"><div class="lab"><span>Market (Mkt−RF) today</span><output for="fM"></output></div><input type="range" id="fM" min="-3" max="3" step="0.1" value="1"></div>
+          <div class="slider"><div class="lab"><span>Small minus big (SMB)</span><output for="fS"></output></div><input type="range" id="fS" min="-2" max="2" step="0.1" value="0"></div>
+          <div class="slider"><div class="lab"><span>Value minus growth (HML)</span><output for="fH"></output></div><input type="range" id="fH" min="-2" max="2" step="0.1" value="0"></div>
+          <div class="slider"><div class="lab"><span>Winners minus losers (MOM)</span><output for="fO"></output></div><input type="range" id="fO" min="-2" max="2" step="0.1" value="0"></div>
+          <div class="chips" id="days">
+            <button type="button" data-d="1,0,0,0">Market +1%</button>
+            <button type="button" data-d="-0.5,0,1.5,-1.5">Value rotation</button>
+            <button type="button" data-d="0.8,0,-1,1">Growth rally</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 id="st-title"></h3>
+          <p id="st-say"></p>
+          <div class="loads" id="loads"></div>
+          <div class="decomp" id="decomp"></div>
+          <p class="note">Loadings are the project's estimates (<code>time_series.py</code>). R² is the share of the stock's daily moves the four factors explain; the rest is company-specific news.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="fm">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>The Fama-MacBeth trap: a 15× wrong answer</h2>
+        <p>Fama-MacBeth estimates what each factor <strong>pays</strong>: in effect, it fits a line through each stock's return against its factor loading, and the slope is the premium. On the 31 stocks it said momentum paid <strong>+51.6% a year</strong>, against <strong>+3.6%</strong> for the actual momentum factor. The diagnosis: the 31 stocks barely differ in their momentum loadings (spread 0.4, vs 1.9 for value), so ordinary differences between companies' returns tilt the line wildly. Squeeze the loadings together and see.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="slider"><div class="lab"><span>Spread of loadings across stocks</span><output for="spread"></output></div><input type="range" id="spread" min="0.1" max="2" step="0.05" value="0.4"></div>
+          <div class="slider"><div class="lab"><span>Number of stocks</span><output for="nA"></output></div><input type="range" id="nA" min="8" max="200" step="1" value="31"></div>
+          <div class="chips" id="fm-presets">
+            <button type="button" data-s="0.4" data-n="31">Momentum on 31 stocks</button>
+            <button type="button" data-s="1.9" data-n="31">Value on 31 stocks</button>
+          </div>
+          <button class="ghost" type="button" id="fm-run">Draw other stocks</button>
+          <p class="note">Illustration, not the full estimator: each stock earns the true premium (+3.6% a year) times its loading, plus its own unrelated return (10% a year typical). Real data adds estimation error in the loadings and overlap between factors, which makes it worse.</p>
+        </div>
+        <div class="card">
+          <h3>Each dot is a stock <span class="tag-sim">illustration</span></h3>
+          <div class="chart" id="fm-chart"></div>
+          <div id="fm-legend"></div>
+          <dl class="kpis mt" id="fm-kpis"></dl>
+        </div>
+      </div>
+      <div class="card mt">
+        <h3>The fix, on real data <span class="tag-real">real data</span></h3>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Premium (annual)</th><th>Individual stocks (N = 31)</th><th>Sorted portfolios</th><th>Raw factor average</th></tr></thead>
+          <tbody>
+            <tr class="hl"><td>Market λ</td><td>+18.0% (t = 2.0)</td><td>+11.0% (t = 0.7)</td><td>+11.6%</td></tr>
+            <tr><td>Size λ</td><td>+2.0%</td><td>+5.9%</td><td>−1.7%</td></tr>
+            <tr><td>Value λ</td><td>−4.9%</td><td>−8.4%</td><td>−0.7%</td></tr>
+            <tr class="hl"><td>Momentum λ</td><td>+51.6% (t = 2.9)</td><td>not estimated</td><td>+3.6%</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">Sorting stocks into portfolios by their loadings first (Fama-French 1993) recovered the market premium to within 0.6 points of the raw factor. Size and value were negative over 2015–2026: the decade-long "value drawdown".</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="momentum">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>The 12-1 momentum strategy</h2>
+        <p>Every day, rank the 31 stocks by their return over the past year <strong>excluding the most recent month</strong> (last month's winners tend to bounce back, which would muddy the signal). Buy the top third, short the bottom third, $1 each side, using only information known by yesterday's close.</p>
+      </div>
+      <div class="card">
+        <h3>What the signal on day t is allowed to see</h3>
+        <div class="window"><div class="w-sig">231 days of returns, summed: the signal</div><div class="w-skip">21 days left out</div><div class="w-hold">trade earns day t</div></div>
+        <div class="window-cap"><span>t − 252 … t − 22</span><span>t − 21 … t − 1</span><span>t</span></div>
+        <p class="note">The 21 days left out are the one-month skip, and they include yesterday because of the one-day lag (<code>signal.shift(1)</code>).</p>
+      </div>
+      <div class="grid2 mt">
+        <div class="card">
+          <h3>Results, 2016–2026 <span class="tag-real">real data</span></h3>
+          <div class="tbl-wrap"><table class="tbl"><tbody>
+            <tr><td>Annualised return</td><td>+6.4%</td></tr>
+            <tr><td>Annualised volatility</td><td>18.1%</td></tr>
+            <tr class="hl"><td>Sharpe ratio</td><td>0.354</td></tr>
+            <tr><td>Maximum drawdown</td><td>−34.1%</td></tr>
+            <tr><td>Hit rate</td><td>49.0%</td></tr>
+            <tr><td>Worst day</td><td>−10.9% (Nov 2020)</td></tr>
+            <tr class="hl"><td>Correlation with Ken French MOM</td><td>0.733</td></tr>
+          </tbody></table></div>
+          <p class="note">Wins less than half the time but wins bigger: momentum's negative-skew profile. The worst day was the November 2020 vaccine announcement, when money rotated violently out of tech winners. The post-2023 lead over French's factor is mostly the mega-cap-tech-heavy universe, not skill.</p>
+        </div>
+        <div class="card"><figure class="fig"><img src="img/momentum_performance.png" alt="Cumulative return of the 12-1 momentum strategy tracking Ken French's momentum factor, with drawdowns below" loading="lazy" width="1398" height="1082"></figure><p class="fig-cap">From <code>plot_momentum.py</code>: the strategy (red) vs Ken French MOM (blue).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="lookahead">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Look-ahead bias: how backtests lie</h2>
+        <p>The single most important line in the backtest is <code>signal.shift(1)</code>. Without it, today's trade can use today's return, which is information nobody had. Below, the project's exact strategy code runs on <strong>31 made-up stocks whose returns are pure noise</strong>: there is nothing to find. Switch the lag off and watch a "great" strategy appear.</p>
+      </div>
+      <div class="split">
+        <div class="card ctl">
+          <div class="seg" id="lagmode"><button type="button" data-v="safe" aria-pressed="true">Signal ends yesterday</button><button type="button" data-v="leak" aria-pressed="false">Signal includes today</button></div>
+          <div class="slider"><div class="lab"><span>Real momentum hidden in the data</span><output for="edge"></output></div><input type="range" id="edge" min="0" max="1" step="0.05" value="0"></div>
+          <button class="ghost" type="button" id="la-run">New made-up market</button>
+          <p class="note">At zero, returns are pure noise. Turn it up to give stocks slowly drifting trends, a real effect that the honest backtest can find.</p>
+        </div>
+        <div class="card">
+          <h3>Growth of $1 <span class="tag-sim">simulated market</span></h3>
+          <div class="chart" id="la-chart"></div>
+          <div id="la-legend"></div>
+          <dl class="kpis mt" id="la-kpis"></dl>
+        </div>
+      </div>
+      <div class="card mt">
+        <h3>How this page matches the Python</h3>
+        <p>The momentum code in this page is a port of <code>momentum_backtest.py</code> (signal, one-day lag, tercile weights, P&amp;L, Sharpe, drawdown). On a test universe it matches the Python daily returns to within 1e-17 and the same Sharpe and drawdown. The factor loadings, Fama-MacBeth estimates and strategy results above are the project's published output on real data; the price history itself is not bundled with this page.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>Built by <a href="https://github.com/Dev2943" target="_blank" rel="noopener noreferrer">Dev Golakiya</a>. Calculations run in your browser; nothing is sent anywhere.</span>
+  <a href="https://github.com/Dev2943/factor-model" target="_blank" rel="noopener noreferrer">github.com/Dev2943/factor-model ↗</a>
+</footer>
+<noscript><p class="wrap">This page runs its demonstrations in your browser and needs JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
