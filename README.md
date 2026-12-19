@@ -1,5 +1,7 @@
 # Multi-Factor Equity Model with Fama-MacBeth and Momentum Backtest
 
+**Live demo: [factor-model.vercel.app](https://factor-model.vercel.app/)**: explore factor exposures, the Fama-MacBeth small-universe trap, and a live look-ahead-bias demo of the momentum backtest.
+
 An empirical implementation of the Fama-French factor model, the Fama-MacBeth cross-sectional procedure, and a long-short momentum strategy on US large-cap equities. Built as the third project in a quantitative finance portfolio.
 
 The implementation reproduces canonical results from the empirical asset pricing literature, identifies and corrects for the small-universe errors-in-variables problem in Fama-MacBeth, and validates a from-scratch momentum strategy against Ken French's published factor library at 0.73 correlation.
@@ -215,4 +217,4 @@ Part of a broader quantitative finance project portfolio:
 
 ## Interactive explainer
 
-`site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
+Live at **[factor-model.vercel.app](https://factor-model.vercel.app/)**. `site/` is a static web page that explains this project interactively, with the core calculations ported to JavaScript and checked against the Python/Excel outputs. Run it locally with `cd site && python3 -m http.server 8000`; `vercel.json` deploys it as a static site.
